@@ -3,61 +3,87 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
+const User = require('../models/User');
+
 const router = express.Router();
 
-let users = [];
-
 router.post('/signup', async (req, res) => {
-  const { name, email, password } = req.body;
+  try {
+    const { name, email, password } = req.body;
 
-  const existing = users.find(u => u.email === email);
-  if (existing) {
-    return res.status(400).json({ message: 'User already exists' });
+    console.log("👉 SIGNUP REQUEST RECEIVED:", req.body);
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+
+    const existing = await User.findOne({ email });
+    console.log("Existing user check:", existing);
+
+    if (existing) {
+      return res.status(400).json({ message: 'User already exists' });
+    }
+
+    const hashed = await bcrypt.hash(password, 10);
+
+    const createdUser = await User.create({
+      name,
+      email,
+      password: hashed
+    });
+
+    console.log("🔥 USER CREATED IN MONGO:", createdUser);
+
+    const count = await User.countDocuments();
+    console.log("📦 TOTAL USERS IN DB NOW:", count);
+
+    res.json({ message: 'Signup successful' });
+
+  } catch (error) {
+    console.log("❌ SIGNUP ERROR:", error);
+    res.status(500).json({ message: error.message });
   }
-
-  const hashed = await bcrypt.hash(password, 10);
-
-  const user = {
-    id: Date.now(),
-    name,
-    email,
-    password: hashed
-  };
-
-  users.push(user);
-
-  res.json({ message: 'Signup successful' });
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  try {
+    const { email, password } = req.body;
 
-  const user = users.find(u => u.email === email);
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password required' });
+    }
 
-  if (!user) {
-    return res.status(400).json({ message: 'User not found' });
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({ message: 'User not found' });
+    }
+
+    const valid = await bcrypt.compare(password, user.password);
+
+    if (!valid) {
+      return res.status(400).json({ message: 'Invalid password' });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({ message: 'JWT secret not configured' });
+    }
+
+    const token = jwt.sign(
+      { id: user._id, email: user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.json({
+      message: 'Login successful',
+      token
+    });
+
+  } catch (error) {
+    console.log('Login Error:', error);
+    res.status(500).json({ message: 'Server error' });
   }
-
-  if (!process.env.JWT_SECRET) {
-    return res.status(500).json({ message: 'JWT secret not configured' });
-  }
-
-  const valid = await bcrypt.compare(password, user.password);
-
-  if (!valid) {
-    return res.status(400).json({ message: 'Invalid password' });
-  }
-
-  const token = jwt.sign(
-    { id: user.id, email: user.email },
-    process.env.JWT_SECRET,
-    { expiresIn: '1h' }
-  );
-
-  res.json({
-    message: 'Login successful',
-    token
-  });
 });
 
 module.exports = router;

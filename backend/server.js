@@ -2,9 +2,16 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
+const mongoose = require('mongoose');
+
 const authRoutes = require('./routes/auth');
 
 const app = express();
+
+// MONGODB CONNECTION
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('MongoDB Connected'))
+  .catch(err => console.log('Mongo Error:', err));
 
 app.use(cors({
   origin: '*',
