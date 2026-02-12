@@ -1,7 +1,9 @@
 import axios from 'axios';
 
+
+//api
 const API = axios.create({
-  baseURL: 'http://localhost:5050/api'
+  baseURL: 'https://jwt-auth-coreui.onrender.com/api'
 });
 
 API.interceptors.request.use((req) => {
